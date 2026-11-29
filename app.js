@@ -239,6 +239,14 @@ const airCanvas = document.getElementById("airCanvas");
 const proCanvas = document.getElementById("proCanvas");
 const ultraCanvas = document.getElementById("ultraCanvas");
 
+function safeLocalStorage() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
 if (heroCanvas) {
   const hero = mountScene(
     heroCanvas,
@@ -264,10 +272,11 @@ if (heroCanvas) {
   const finishPicker = document.getElementById("finishPicker");
   if (finishPicker) {
     // The picker stays usable without WebGL — it simply can't tint a scene
-    // that does not exist.
+    // that does not exist (#9, #12).
     createFinishPicker({
       root: finishPicker,
       scene: hero ?? { setColor() {} },
+      storage: safeLocalStorage(),
     });
   }
 }

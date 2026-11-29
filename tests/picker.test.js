@@ -173,3 +173,118 @@ describe("createFinishPicker — keyboard navigation (issue #8)", () => {
     expect(e.defaultPrevented).toBe(false);
   });
 });
+
+describe("finish persistence (#12)", () => {
+  let root, scene;
+
+  function makeStorage(initial = null) {
+    let value = initial;
+    return {
+      getItem: vi.fn(() => value),
+      setItem: vi.fn((_k, v) => {
+        value = v;
+      }),
+      removeItem: vi.fn(() => {
+        value = null;
+      }),
+    };
+  }
+
+  beforeEach(() => {
+    document.body.innerHTML = "";
+    root = document.createElement("div");
+    root.className = "finish-picker";
+    document.body.appendChild(root);
+    scene = { setColor: vi.fn() };
+  });
+
+  it("restores a stored finish on creation, tinting the scene and moving the tab stop", () => {
+    const storage = makeStorage("Product Red");
+    const picker = createFinishPicker({ root, scene, storage });
+    const btns = [...root.querySelectorAll(".finish-swatch")];
+    const red = btns.find((b) => b.dataset.finish === "Product Red");
+
+    expect(scene.setColor).toHaveBeenCalledTimes(1);
+    expect(scene.setColor).toHaveBeenCalledWith(0xbf0a30);
+    expect(red.getAttribute("aria-pressed")).toBe("true");
+    expect(picker.selected()).toBe(red);
+
+    const stops = btns.filter((b) => b.tabIndex === 0);
+    expect(stops).toHaveLength(1);
+    expect(stops[0]).toBe(red);
+  });
+
+  it("clicking a swatch persists the chosen finish name", () => {
+    const storage = makeStorage();
+    createFinishPicker({ root, scene, storage });
+    const btns = [...root.querySelectorAll(".finish-swatch")];
+    const sand = btns.find((b) => b.dataset.finish === "Desert Sand");
+
+    sand.click();
+    expect(storage.setItem).toHaveBeenCalledWith("petra.finish", "Desert Sand");
+  });
+
+  it("purges an unknown stored finish and leaves the first swatch as tab stop", () => {
+    const storage = makeStorage("Obsidian");
+    const picker = createFinishPicker({ root, scene, storage });
+    const btns = [...root.querySelectorAll(".finish-swatch")];
+
+    expect(scene.setColor).not.toHaveBeenCalled();
+    expect(storage.removeItem).toHaveBeenCalledWith("petra.finish");
+    expect(picker.selected()).toBeNull();
+
+    const stops = btns.filter((b) => b.tabIndex === 0);
+    expect(stops).toHaveLength(1);
+    expect(stops[0]).toBe(btns[0]);
+  });
+
+  it("explicit initialFinish wins over storage and only writes storage on first click", () => {
+    const storage = makeStorage("Product Red");
+    const picker = createFinishPicker({
+      root,
+      scene,
+      storage,
+      initialFinish: "Alpine Green",
+    });
+    const btns = [...root.querySelectorAll(".finish-swatch")];
+    const green = btns.find((b) => b.dataset.finish === "Alpine Green");
+    const starlight = btns.find((b) => b.dataset.finish === "Starlight");
+
+    expect(scene.setColor).toHaveBeenCalledTimes(1);
+    expect(scene.setColor).toHaveBeenCalledWith(hexToRgb("#3d5245"));
+    expect(green.getAttribute("aria-pressed")).toBe("true");
+    expect(picker.selected()).toBe(green);
+    expect(storage.setItem).not.toHaveBeenCalled();
+
+    starlight.click();
+    expect(storage.setItem).toHaveBeenCalledTimes(1);
+    expect(storage.setItem).toHaveBeenCalledWith("petra.finish", "Starlight");
+  });
+
+  it("survives a throwing storage during both creation and clicking", () => {
+    const storage = {
+      getItem: vi.fn(() => {
+        throw new Error("SecurityError");
+      }),
+      setItem: vi.fn(() => {
+        throw new Error("QuotaExceededError");
+      }),
+      removeItem: vi.fn(() => {
+        throw new Error("SecurityError");
+      }),
+    };
+
+    let picker;
+    expect(() => {
+      picker = createFinishPicker({ root, scene, storage });
+    }).not.toThrow();
+
+    const btns = [...root.querySelectorAll(".finish-swatch")];
+    const red = btns.find((b) => b.dataset.finish === "Product Red");
+
+    expect(() => red.click()).not.toThrow();
+    expect(red.getAttribute("aria-pressed")).toBe("true");
+    expect(picker.selected()).toBe(red);
+    expect(scene.setColor).toHaveBeenCalledWith(0xbf0a30);
+  });
+});
