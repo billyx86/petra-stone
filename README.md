@@ -18,7 +18,9 @@ Then open the URL. Or enable GitHub Pages on `main` / root.
 ## Tests
 
 Pure logic (rock-warp math, finish palette, mobile menu controller, finish
-picker, and the WebGL fallback layer) is unit-tested with vitest:
+picker + its persisted finish, and the WebGL fallback layer) is unit-tested
+with vitest, plus markup tests for the skip link, canonical/og:url and
+og-image contract:
 
 ```bash
 npm install
@@ -30,11 +32,18 @@ and on pull requests.
 
 ## Accessibility & resilience
 
+- **Skip link** — the first focusable element is *Skip to content*, which
+  jumps focus to `<main id="main">` (visually hidden until focused, then a
+  visible pill at the top left).
 - **Finish picker keyboard support** — the hero finish swatches follow the
   APG *radio-group* pattern: a roving `tabindex` keeps exactly one swatch in
   the tab order (the selection, or the first until you pick), and
   `←` / `→` / `↑` / `↓` move focus *and* selection with wraparound, `Home` /
   `End` jump to either end. Enter/Space keep native button activation.
+- **Finish choice is remembered** — the picked finish is stored in
+  `localStorage` (`petra.finish`) and re-applied on load, so a returning
+  visitor sees their rock again. Storage access is guarded: private mode,
+  disabled storage and a corrupted value fall back to the default finish.
 - **WebGL fallback** — the 3D scenes are wrapped in `mountScene()`. If the
   browser has no WebGL (or a renderer throws), each canvas is swapped, in
   place, for a labelled static placeholder and the rest of the page keeps
