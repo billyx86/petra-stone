@@ -18,6 +18,8 @@
 }
 
 *,*::before,*::after{box-sizing:border-box}
+.skip-link{position:absolute;left:8px;top:-48px;z-index:100;padding:10px 16px;border-radius:8px;background:var(--accent);color:#fff;font-size:14px;font-weight:600;text-decoration:none;transition:top .2s var(--ease)}
+.skip-link:focus,.skip-link:focus-visible{top:8px;outline:2px solid #fff;outline-offset:2px}
 html{scroll-behavior:smooth;overflow-x:clip}
 body{
   margin:0;
