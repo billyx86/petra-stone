@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createFinishPicker, hexToRgb } from "../lib/picker.js";
 
 describe("hexToRgb", () => {
@@ -175,7 +175,7 @@ describe("createFinishPicker — keyboard navigation (issue #8)", () => {
 });
 
 describe("finish persistence (#12)", () => {
-  let root, scene;
+  let root, scene, picker;
 
   function makeStorage(initial = null) {
     let value = initial;
@@ -196,11 +196,17 @@ describe("finish persistence (#12)", () => {
     root.className = "finish-picker";
     document.body.appendChild(root);
     scene = { setColor: vi.fn() };
+    picker = null;
+  });
+
+  afterEach(() => {
+    picker?.destroy();
+    picker = null;
   });
 
   it("restores a stored finish on creation, tinting the scene and moving the tab stop", () => {
     const storage = makeStorage("Product Red");
-    const picker = createFinishPicker({ root, scene, storage });
+    picker = createFinishPicker({ root, scene, storage });
     const btns = [...root.querySelectorAll(".finish-swatch")];
     const red = btns.find((b) => b.dataset.finish === "Product Red");
 
@@ -216,7 +222,7 @@ describe("finish persistence (#12)", () => {
 
   it("clicking a swatch persists the chosen finish name", () => {
     const storage = makeStorage();
-    createFinishPicker({ root, scene, storage });
+    picker = createFinishPicker({ root, scene, storage });
     const btns = [...root.querySelectorAll(".finish-swatch")];
     const sand = btns.find((b) => b.dataset.finish === "Desert Sand");
 
@@ -226,7 +232,7 @@ describe("finish persistence (#12)", () => {
 
   it("purges an unknown stored finish and leaves the first swatch as tab stop", () => {
     const storage = makeStorage("Obsidian");
-    const picker = createFinishPicker({ root, scene, storage });
+    picker = createFinishPicker({ root, scene, storage });
     const btns = [...root.querySelectorAll(".finish-swatch")];
 
     expect(scene.setColor).not.toHaveBeenCalled();
@@ -240,7 +246,7 @@ describe("finish persistence (#12)", () => {
 
   it("explicit initialFinish wins over storage and only writes storage on first click", () => {
     const storage = makeStorage("Product Red");
-    const picker = createFinishPicker({
+    picker = createFinishPicker({
       root,
       scene,
       storage,
@@ -274,7 +280,6 @@ describe("finish persistence (#12)", () => {
       }),
     };
 
-    let picker;
     expect(() => {
       picker = createFinishPicker({ root, scene, storage });
     }).not.toThrow();
@@ -286,5 +291,115 @@ describe("finish persistence (#12)", () => {
     expect(red.getAttribute("aria-pressed")).toBe("true");
     expect(picker.selected()).toBe(red);
     expect(scene.setColor).toHaveBeenCalledWith(0xbf0a30);
+  });
+});
+
+describe("cross-tab finish sync (#17)", () => {
+  let root, scene, picker;
+
+  function makeStorage(initial = null) {
+    let value = initial;
+    return {
+      getItem: vi.fn(() => value),
+      setItem: vi.fn((_k, v) => {
+        value = v;
+      }),
+      removeItem: vi.fn(() => {
+        value = null;
+      }),
+    };
+  }
+
+  function dispatchStorage(key = "petra.finish") {
+    const evt = new Event("storage");
+    Object.defineProperty(evt, "key", { value: key });
+    window.dispatchEvent(evt);
+  }
+
+  beforeEach(() => {
+    document.body.innerHTML = "";
+    root = document.createElement("div");
+    root.className = "finish-picker";
+    document.body.appendChild(root);
+    scene = { setColor: vi.fn() };
+    picker = null;
+  });
+
+  afterEach(() => {
+    picker?.destroy();
+    picker = null;
+  });
+
+  it("re-applies the finish when another tab writes to petra.finish", () => {
+    const storage = makeStorage("Midnight");
+    picker = createFinishPicker({ root, scene, storage });
+    scene.setColor.mockClear();
+
+    storage.getItem.mockReturnValue("Starlight");
+    dispatchStorage("petra.finish");
+
+    const btns = [...root.querySelectorAll(".finish-swatch")];
+    const starlight = btns.find((b) => b.dataset.finish === "Starlight");
+    const midnight = btns.find((b) => b.dataset.finish === "Midnight");
+
+    expect(scene.setColor).toHaveBeenCalledTimes(1);
+    expect(scene.setColor).toHaveBeenCalledWith(hexToRgb("#f5f5f7"));
+    expect(starlight.getAttribute("aria-pressed")).toBe("true");
+    expect(midnight.getAttribute("aria-pressed")).toBe("false");
+    expect(picker.selected()).toBe(starlight);
+    expect(starlight.tabIndex).toBe(0);
+    expect(midnight.tabIndex).toBe(-1);
+    expect(storage.setItem).not.toHaveBeenCalled();
+  });
+
+  it("ignores storage events for unrelated keys", () => {
+    const storage = makeStorage();
+    picker = createFinishPicker({ root, scene, storage });
+    storage.getItem.mockReturnValue("Starlight");
+
+    dispatchStorage("other.key");
+
+    expect(scene.setColor).not.toHaveBeenCalled();
+    expect(picker.selected()).toBeNull();
+  });
+
+  it("no-ops without throwing when the key is removed or storage fails", () => {
+    const storage = makeStorage();
+    picker = createFinishPicker({ root, scene, storage });
+    storage.getItem.mockReturnValue(null);
+
+    expect(() => dispatchStorage("petra.finish")).not.toThrow();
+    expect(scene.setColor).not.toHaveBeenCalled();
+
+    storage.getItem.mockImplementation(() => {
+      throw new Error("SecurityError");
+    });
+
+    expect(() => dispatchStorage("petra.finish")).not.toThrow();
+    expect(scene.setColor).not.toHaveBeenCalled();
+  });
+
+  it("clears storage and no-ops when the synced value matches no finish", () => {
+    const storage = makeStorage();
+    picker = createFinishPicker({ root, scene, storage });
+    storage.getItem.mockReturnValue("Unobtanium");
+
+    dispatchStorage("petra.finish");
+
+    expect(storage.removeItem).toHaveBeenCalledWith("petra.finish");
+    expect(scene.setColor).not.toHaveBeenCalled();
+    expect(picker.selected()).toBeNull();
+  });
+
+  it("destroy() removes the storage listener", () => {
+    const storage = makeStorage();
+    picker = createFinishPicker({ root, scene, storage });
+    picker.destroy();
+    storage.getItem.mockReturnValue("Starlight");
+
+    dispatchStorage("petra.finish");
+
+    expect(scene.setColor).not.toHaveBeenCalled();
+    expect(picker.selected()).toBeNull();
   });
 });
