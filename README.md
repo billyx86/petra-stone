@@ -35,6 +35,9 @@ and on pull requests.
 - **Skip link** — the first focusable element is *Skip to content*, which
   jumps focus to `<main id="main">` (visually hidden until focused, then a
   visible pill at the top left).
+- **Decorative 3D canvases** — `.hero-canvas-wrap` and the `.product-visual`
+  wrappers carry `aria-hidden="true"` so decorative renders stay out of the
+  accessibility tree while the adjacent copy carries the product details.
 - **Finish picker keyboard support** — the hero finish swatches follow the
   APG *radio-group* pattern: a roving `tabindex` keeps exactly one swatch in
   the tab order (the selection, or the first until you pick), and

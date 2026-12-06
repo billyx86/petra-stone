@@ -86,3 +86,24 @@ describe("canonical URL and og:url (#14)", () => {
     expect(new URL(canonical).origin).toBe(new URL(ogImage).origin);
   });
 });
+
+describe("decorative product canvases (#16)", () => {
+  it("marks every .product-visual wrapper with aria-hidden='true'", () => {
+    const doc = new DOMParser().parseFromString(indexHtml, "text/html");
+    const wrappers = [...doc.querySelectorAll(".product-visual")];
+    expect(wrappers).toHaveLength(3);
+    for (const wrapper of wrappers) {
+      expect(wrapper.getAttribute("aria-hidden")).toBe("true");
+    }
+  });
+
+  it("hides every .product-visual canvas from the accessibility tree", () => {
+    const doc = new DOMParser().parseFromString(indexHtml, "text/html");
+    const canvases = [...doc.querySelectorAll(".product-visual canvas")];
+    expect(canvases.map((c) => c.id)).toEqual(["petraCanvas", "airCanvas", "proCanvas"]);
+    for (const canvas of canvases) {
+      const hiddenAncestor = canvas.closest('[aria-hidden="true"]');
+      expect(hiddenAncestor, `${canvas.id} should sit inside an aria-hidden="true" wrapper`).not.toBeNull();
+    }
+  });
+});
