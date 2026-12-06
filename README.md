@@ -35,15 +35,18 @@ and on pull requests.
 - **Skip link** — the first focusable element is *Skip to content*, which
   jumps focus to `<main id="main">` (visually hidden until focused, then a
   visible pill at the top left).
+- **Decorative 3D canvases** — `.hero-canvas-wrap` and the `.product-visual`
+  wrappers carry `aria-hidden="true"` so decorative renders stay out of the
+  accessibility tree while the adjacent copy carries the product details.
 - **Finish picker keyboard support** — the hero finish swatches follow the
   APG *radio-group* pattern: a roving `tabindex` keeps exactly one swatch in
   the tab order (the selection, or the first until you pick), and
   `←` / `→` / `↑` / `↓` move focus *and* selection with wraparound, `Home` /
   `End` jump to either end. Enter/Space keep native button activation.
-- **Finish choice is remembered** — the picked finish is stored in
-  `localStorage` (`petra.finish`) and re-applied on load, so a returning
-  visitor sees their rock again. Storage access is guarded: private mode,
-  disabled storage and a corrupted value fall back to the default finish.
+- **Finish choice is remembered & synced across tabs** — the picked finish is
+  stored in `localStorage` (`petra.finish`), re-applied on load, and synced
+  to other open tabs via the `storage` event. Storage access is guarded:
+  private mode, disabled storage and a corrupted value fall back cleanly.
 - **WebGL fallback** — the 3D scenes are wrapped in `mountScene()`. If the
   browser has no WebGL (or a renderer throws), each canvas is swapped, in
   place, for a labelled static placeholder and the rest of the page keeps
