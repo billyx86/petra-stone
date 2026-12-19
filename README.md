@@ -28,7 +28,21 @@ npm test
 ```
 
 CI (`.github/workflows/test.yml`) runs the suite on every push to `main`
-and on pull requests.
+and on pull requests, and also verifies that `og-image.png` matches
+`og-image.svg`.
+
+### Regenerating `og-image.png`
+
+`og-image.png` (1200×630) is rendered from `og-image.svg` using
+`rsvg-convert` (`librsvg2-bin` on Debian/Ubuntu, `librsvg` on macOS):
+
+```bash
+# Regenerate og-image.png after editing og-image.svg:
+scripts/regen-og-image.sh
+
+# Verify the committed PNG matches og-image.svg (also run in CI):
+scripts/regen-og-image.sh --check
+```
 
 ## Accessibility & resilience
 
