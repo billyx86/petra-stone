@@ -28,8 +28,8 @@ npm test
 ```
 
 CI (`.github/workflows/test.yml`) runs the suite on every push to `main`
-and on pull requests, and also verifies that `og-image.png` matches
-`og-image.svg`.
+and on pull requests, and also verifies that `og-image.svg` renders cleanly
+and that the committed `og-image.png` is a valid 1200×630 PNG.
 
 ### Regenerating `og-image.png`
 
@@ -40,9 +40,14 @@ and on pull requests, and also verifies that `og-image.png` matches
 # Regenerate og-image.png after editing og-image.svg:
 scripts/regen-og-image.sh
 
-# Verify the committed PNG matches og-image.svg (also run in CI):
+# Verify og-image.svg renders cleanly and og-image.png is a valid 1200x630 PNG (also run in CI):
 scripts/regen-og-image.sh --check
 ```
+
+`--check` checks the PNG signature and IHDR dimensions (`1200×630`) of both
+the committed `og-image.png` and a fresh render of `og-image.svg`, rather
+than requiring a byte-identical hash, because `librsvg` and system fonts
+produce different PNG bytes across environments.
 
 ## Accessibility & resilience
 
