@@ -47,12 +47,16 @@ and on pull requests.
   stored in `localStorage` (`petra.finish`), re-applied on load, and synced
   to other open tabs via the `storage` event. Storage access is guarded:
   private mode, disabled storage and a corrupted value fall back cleanly.
-- **WebGL fallback** — the 3D scenes are wrapped in `mountScene()`. If the
-  browser has no WebGL (or a renderer throws), each canvas is swapped, in
-  place, for a labelled static placeholder and the rest of the page keeps
-  working. If a WebGL context is lost mid-session and does not recover, the
-  affected scene is swapped the same way. All of this lives in
-  `lib/webgl.js` and is covered by jsdom tests.
+- **WebGL & CDN module-load fallback** — Three.js and `OrbitControls` are
+  loaded dynamically inside `boot3D()` rather than via static top-level
+  imports. If the CDN is unreachable (offline, CSP block, or import-map
+  failure), `app.js` logs a single warning, swaps every canvas in place for
+  the labelled static placeholder, removes the drag hint, and leaves the
+  rest of the page (mobile menu, finish picker, buy toast, scroll reveal,
+  nav shadow) working. The same in-place fallback runs via `mountScene()`
+  if the browser has no WebGL, if a renderer throws, or if a WebGL context
+  is lost mid-session and does not recover. The fallback helpers live in
+  `lib/webgl.js` and both failure modes are covered by jsdom tests.
 
 ## Stack
 
