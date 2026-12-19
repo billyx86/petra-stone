@@ -28,7 +28,26 @@ npm test
 ```
 
 CI (`.github/workflows/test.yml`) runs the suite on every push to `main`
-and on pull requests.
+and on pull requests, and also verifies that `og-image.svg` renders cleanly
+and that the committed `og-image.png` is a valid 1200×630 PNG.
+
+### Regenerating `og-image.png`
+
+`og-image.png` (1200×630) is rendered from `og-image.svg` using
+`rsvg-convert` (`librsvg2-bin` on Debian/Ubuntu, `librsvg` on macOS):
+
+```bash
+# Regenerate og-image.png after editing og-image.svg:
+scripts/regen-og-image.sh
+
+# Verify og-image.svg renders cleanly and og-image.png is a valid 1200x630 PNG (also run in CI):
+scripts/regen-og-image.sh --check
+```
+
+`--check` checks the PNG signature and IHDR dimensions (`1200×630`) of both
+the committed `og-image.png` and a fresh render of `og-image.svg`, rather
+than requiring a byte-identical hash, because `librsvg` and system fonts
+produce different PNG bytes across environments.
 
 ## Accessibility & resilience
 
@@ -47,12 +66,16 @@ and on pull requests.
   stored in `localStorage` (`petra.finish`), re-applied on load, and synced
   to other open tabs via the `storage` event. Storage access is guarded:
   private mode, disabled storage and a corrupted value fall back cleanly.
-- **WebGL fallback** — the 3D scenes are wrapped in `mountScene()`. If the
-  browser has no WebGL (or a renderer throws), each canvas is swapped, in
-  place, for a labelled static placeholder and the rest of the page keeps
-  working. If a WebGL context is lost mid-session and does not recover, the
-  affected scene is swapped the same way. All of this lives in
-  `lib/webgl.js` and is covered by jsdom tests.
+- **WebGL & CDN module-load fallback** — Three.js and `OrbitControls` are
+  loaded dynamically inside `boot3D()` rather than via static top-level
+  imports. If the CDN is unreachable (offline, CSP block, or import-map
+  failure), `app.js` logs a single warning, swaps every canvas in place for
+  the labelled static placeholder, removes the drag hint, and leaves the
+  rest of the page (mobile menu, finish picker, buy toast, scroll reveal,
+  nav shadow) working. The same in-place fallback runs via `mountScene()`
+  if the browser has no WebGL, if a renderer throws, or if a WebGL context
+  is lost mid-session and does not recover. The fallback helpers live in
+  `lib/webgl.js` and both failure modes are covered by jsdom tests.
 
 ## Stack
 
